@@ -30,12 +30,12 @@ struct rs_handler *setupRealsense(struct rs_config &config) {
   if (devices.size() == 0)
     return nullptr;
 
-  stream_config.enable_stream(rs2_stream::RS2_STREAM_COLOR, 0, config.height,
-                              config.width, rs2_format::RS2_FORMAT_BGR8,
-                              config.fps);
-  stream_config.enable_stream(rs2_stream::RS2_STREAM_DEPTH, 0, config.height,
-                              config.width, rs2_format::RS2_FORMAT_Z16,
-                              config.fps);
+    stream_config.enable_stream(rs2_stream::RS2_STREAM_INFRARED, 1,
+                            config.height, config.width,
+                            rs2_format::RS2_FORMAT_Y8, config.fps);
+    stream_config.enable_stream(rs2_stream::RS2_STREAM_INFRARED, 2,
+                            config.height, config.width,
+                            rs2_format::RS2_FORMAT_Y8, config.fps);
   if (config.enable_imu) {
     stream_config.enable_stream(rs2_stream::RS2_STREAM_ACCEL,
                                 RS2_FORMAT_MOTION_XYZ32F);
@@ -44,16 +44,17 @@ struct rs_handler *setupRealsense(struct rs_config &config) {
   }
 
   handle->selection = handle->pipe.start(stream_config, handle->frame_q);
-  auto color_stream = handle->selection.get_stream(RS2_STREAM_COLOR)
-                          .as<rs2::video_stream_profile>();
-  auto depth_stream = handle->selection.get_stream(RS2_STREAM_DEPTH)
-                          .as<rs2::video_stream_profile>();
+  auto left_stream =
+    handle->selection.get_stream(RS2_STREAM_INFRARED, 1)
+        .as<rs2::video_stream_profile>();
+  auto right_stream =
+    handle->selection.get_stream(RS2_STREAM_INFRARED, 2)
+        .as<rs2::video_stream_profile>();
 
-  // get intrinsics & extrinsics params
-  config.color_i = color_stream.get_intrinsics();
-  config.depth_i = depth_stream.get_intrinsics();
-  config.color_e = color_stream.get_extrinsics_to(depth_stream);
-  config.depth_e = depth_stream.get_extrinsics_to(color_stream);
+  config.left_i = left_stream.get_intrinsics();
+  config.right_i = right_stream.get_intrinsics();
+  config.left_e = left_stream.get_extrinsics_to(right_stream);
+  config.right_e = right_stream.get_extrinsics_to(left_stream);
 
   int index = 0;
   for (rs2::sensor sensor : handle->selection.get_device().query_sensors()) {
@@ -61,7 +62,7 @@ struct rs_handler *setupRealsense(struct rs_config &config) {
       ++index;
       if (index == 1) {
         sensor.set_option(RS2_OPTION_ENABLE_AUTO_EXPOSURE, 1);
-        sensor.set_option(RS2_OPTION_EMITTER_ENABLED, 1); // emitter on for
+        //sensor.set_option(RS2_OPTION_EMITTER_ENABLED, 1); // emitter on for
         // depth information
       }
       if (index == 2) {

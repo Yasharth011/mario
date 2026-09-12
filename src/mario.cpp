@@ -48,10 +48,9 @@ namespace po = boost::program_options;
 #define EARTH_RADIUS 6378137.0; // earth radius in meters
 
 /* zmq topic names */
-const std::string topic_color = "color_frame";
-const std::string topic_depth = "depth_frame";
+const std::string topic_left = "left_frame";
+const std::string topic_right = "right_frame";
 const std::string topic_timestamp = "timestamp";
-const std::string topic_pointcloud = "pointcloud";
 
 struct mapReadySignal {
   std::mutex mtx;
@@ -71,7 +70,7 @@ void capture_frame(struct utils::rs_handler *rs_ptr, zmq::socket_t &pub) {
     frame = rs_ptr->frame_q.wait_for_frame();
 
     if (rs2::frameset fs = frame.as<rs2::frameset>()) {
-      auto aligned_frames = rs_ptr->align.process(fs);
+      /*auto aligned_frames = rs_ptr->align.process(fs);
 
       rs2::video_frame colorFrame = aligned_frames.first(RS2_STREAM_COLOR);
       rs2::video_frame depthFrame = aligned_frames.get_depth_frame();
@@ -95,10 +94,21 @@ void capture_frame(struct utils::rs_handler *rs_ptr, zmq::socket_t &pub) {
         vertices_vector.push_back(vertices[i].x);
         vertices_vector.push_back(vertices[i].y);
         vertices_vector.push_back(vertices[i].z);
-      }
+      }*/
+      //FOR STEREO IR
+      rs2::video_frame leftFrame = fs.get_infrared_frame(1);
+      rs2::video_frame rightFrame = fs.get_infrared_frame(2);
+
+      const void *raw_leftFrame = leftFrame.get_data();
+      const void *raw_rightFrame = rightFrame.get_data();
+
+      size_t leftFrame_len = leftFrame.get_data_size();
+      size_t rightFrame_len = rightFrame.get_data_size();
+
+      double timestamp = fs.get_timestamp();
 
       // publishing messages
-      ret = utils::publish_msg(
+      /*ret = utils::publish_msg(
           pub, topic_color, [raw_colorFrame, colorFrame_len]() {
             zmq::message_t msg(colorFrame_len);
             memcpy(msg.data(), raw_colorFrame, colorFrame_len);
@@ -114,7 +124,25 @@ void capture_frame(struct utils::rs_handler *rs_ptr, zmq::socket_t &pub) {
             return msg;
           });
       if (!ret)
-        spdlog::error("Error Publishing: topic_depth");
+        spdlog::error("Error Publishing: topic_depth");*/
+
+      ret = utils::publish_msg(
+        pub, topic_left, [raw_leftFrame, leftFrame_len]() {
+          zmq::message_t msg(leftFrame_len);
+          memcpy(msg.data(), raw_leftFrame, leftFrame_len);
+          return msg;
+        });
+      if (!ret)
+        spdlog::error("Error Publishing: topic_left");
+
+      ret = utils::publish_msg(
+        pub, topic_right, [raw_rightFrame, rightFrame_len]() {
+          zmq::message_t msg(rightFrame_len);
+          memcpy(msg.data(), raw_rightFrame, rightFrame_len);
+          return msg;
+        });
+      if (!ret)
+        spdlog::error("Error Publishing: topic_right");
 
       ret = utils::publish_msg(pub, topic_timestamp, [timestamp]() {
         std::string timestamp_string = std::to_string(timestamp);
@@ -125,12 +153,12 @@ void capture_frame(struct utils::rs_handler *rs_ptr, zmq::socket_t &pub) {
       if (!ret)
         spdlog::error("Error Publishing: topic_timestamp");
 
-      ret = utils::publish_msg(pub, topic_pointcloud, [vertices_vector]() {
+     /* ret = utils::publish_msg(pub, topic_pointcloud, [vertices_vector]() {
         zmq::message_t msg(vertices_vector);
         return msg;
       });
       if (!ret)
-        spdlog::error("Error Publishing: topic_pointcloud");
+        spdlog::error("Error Publishing: topic_pointcloud");*/
     }
   }
 }
@@ -499,7 +527,7 @@ int main(int argc, char *argv[]) {
 
   /* realsense vars */
   struct utils::rs_config realsense_config{
-      .height = 640, .width = 480, .fps = 30, .enable_imu = false};
+      .height = 480, .width = 848, .fps = 30, .enable_imu = false};
   struct utils::rs_handler *rs_ptr;
 
   /* slam vars */

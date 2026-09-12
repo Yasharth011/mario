@@ -22,21 +22,20 @@ struct rs_handler {
   rs2::frame_queue frame_q;
   rs2::pointcloud pc;
   rs2::pipeline pipe;
-  rs2::align align;
   rs2::pipeline_profile selection;
 
   rs_handler()
-      : frame_q(), pc(), pipe(), selection(), align(RS2_STREAM_COLOR) {}
+      : frame_q(), pc(), pipe(), selection() {}
 };
 
 struct rs_config {
   uint16_t height, width;
   uint8_t fps;
   bool enable_imu = false;
-  rs2_intrinsics color_i; 
-  rs2_extrinsics color_e; 
-  rs2_intrinsics depth_i; 
-  rs2_extrinsics depth_e; 
+  rs2_intrinsics left_i; 
+  rs2_extrinsics left_e; 
+  rs2_intrinsics right_i; 
+  rs2_extrinsics right_e; 
 };
 
 enum Error : uint8_t {
